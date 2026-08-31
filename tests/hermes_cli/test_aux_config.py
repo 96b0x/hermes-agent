@@ -132,3 +132,22 @@ def test_picker_provider_switch_drops_old_endpoint_credentials(tmp_path, monkeyp
     _save_aux_choice("vision", provider="anthropic", model="claude-haiku-4-5")
 
     assert _resolve_task_provider_model("vision") == ("anthropic", "claude-haiku-4-5", None, None, None)
+
+
+def test_memory_context_route_round_trips_without_dropping_other_tasks(tmp_path, monkeypatch):
+    from hermes_cli.main_provider_setup import _AUX_TASKS
+
+    _isolate_home(tmp_path, monkeypatch)
+    before = load_config()["auxiliary"]
+    _save_aux_choice("memory_context", provider="openrouter", model="memory-compiler")
+    after = load_config()["auxiliary"]
+
+    assert after["memory_context"]["model"] == "memory-compiler"
+    assert any(task[0] == "memory_context" for task in _AUX_TASKS)
+    for task, config in before.items():
+        if task != "memory_context":
+            assert after[task] == config
+    _reset_aux_to_auto()
+    reset = load_config()["auxiliary"]["memory_context"]
+    assert reset["provider"] == "auto"
+    assert reset["timeout"] == before["memory_context"]["timeout"]
