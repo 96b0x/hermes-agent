@@ -771,6 +771,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "language": "",
         },
         "memory_query_rewrite": _aux(8, reasoning_effort=False),
+        "memory_context": {**_aux(30), "reasoning_effort": "none"},  # provider context compilation
         "tts_audio_tags": _aux(30),
         "voice_chat": {**_aux(120), "reasoning_effort": "none"},  # agent/voice_turn_route.py; off = lowest valid
         # Kanban: triage_specifier expands a Triage one-liner into a spec; kanban_decomposer a JSON graph.
@@ -1271,6 +1272,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # One catalog-installed external provider (honcho, hindsight, supermemory, mem0,
         # openviking, holographic). Empty = built-in only.
         "provider": "",
+        # Fail-open wall-clock cap (s) for sync external context prep (unset = 8s; provider may raise).
+        "context_timeout_seconds": None,
     },
     # Subagent delegation: `backend` = task-routing strategy ("default": keys below), `backends.<name>` = its settings.
     "delegation": {
@@ -2709,13 +2712,10 @@ OPTIONAL_ENV_VARS = OptionalEnvVars({
     "ZAI_API_KEY": _prov("Z.AI API key (alias for GLM_API_KEY)", "Z.AI API key", "https://z.ai/"),
     "Z_AI_API_KEY": _prov("Z.AI API key (alias for GLM_API_KEY)", "Z.AI API key", "https://z.ai/"),
     "GLM_BASE_URL": _base_url("Z.AI / GLM"),
-    "KIMI_API_KEY": _prov("Kimi / Moonshot API key", "Kimi API key",
-        "https://platform.moonshot.cn/"),
+    "KIMI_API_KEY": _prov("Kimi / Moonshot API key", "Kimi API key", "https://platform.moonshot.cn/"),
     "KIMI_BASE_URL": _base_url("Kimi / Moonshot", "Kimi"),
-    "KIMI_CN_API_KEY": _prov("Kimi / Moonshot China API key", "Kimi (China) API key",
-        "https://platform.moonshot.cn/"),
-    "STEPFUN_API_KEY": _prov("StepFun Step Plan API key", "StepFun Step Plan API key",
-        "https://platform.stepfun.com/"),
+    "KIMI_CN_API_KEY": _prov("Kimi / Moonshot China API key", "Kimi (China) API key", "https://platform.moonshot.cn/"),
+    "STEPFUN_API_KEY": _prov("StepFun Step Plan API key", "StepFun Step Plan API key", "https://platform.stepfun.com/"),
     "STEPFUN_BASE_URL": _base_url("StepFun Step Plan"),
     "ARCEEAI_API_KEY": _prov("Arcee AI API key", "Arcee AI API key", "https://chat.arcee.ai/"),
     "ARCEE_BASE_URL": _base_url("Arcee AI", "Arcee"),
