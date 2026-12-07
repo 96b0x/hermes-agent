@@ -1101,14 +1101,39 @@ def _memory_turn_start_and_prefetch(
             previous_message=previous_message,
         )
     ext_prefetch_cache = ""
-    with suppress(Exception):
-        if not is_trivial_prompt(_query):
-            prior_messages = None
-            if messages is not None and current_turn_user_idx is not None:
-                prior_messages = messages[:current_turn_user_idx]
+    t0 = time.monotonic()
+    outcome = "empty"
+    error_type = ""
+    if not _query:
+        outcome = "skipped_empty_query"
+    elif is_trivial_prompt(_query):
+        outcome = "skipped_trivial"
+    else:
+        prior_messages = None
+        if messages is not None and current_turn_user_idx is not None:
+            prior_messages = messages[:current_turn_user_idx]
+        try:
             ext_prefetch_cache = agent._memory_manager.prefetch_all(
                 _query, session_id=agent.session_id, messages=prior_messages,
             ) or ""
+            outcome = "injected" if ext_prefetch_cache else "empty"
+        except Exception as exc:  # health: allow BLE001 -- fail-open prefetch boundary; error type logged below without payload
+            outcome = "error"
+            error_type = type(exc).__name__
+            ext_prefetch_cache = ""
+    if getattr(agent._memory_manager, "_has_external", False):
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        err_suffix = f" error={error_type}" if error_type else ""
+        logger.info(
+            "Auto memory prefetch: outcome=%s chars=%d est_tokens=%d elapsed_ms=%.0f turn=%d session=%s%s",
+            outcome,
+            len(ext_prefetch_cache),
+            len(ext_prefetch_cache) // 4,
+            elapsed_ms,
+            int(getattr(agent, "_user_turn_count", 0) or 0),
+            getattr(agent, "session_id", "") or "",
+            err_suffix,
+        )
     # Deterministic recall indicator via _emit_status so the model can't silently
     # drop injected memory.
     if ext_prefetch_cache:

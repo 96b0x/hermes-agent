@@ -544,8 +544,17 @@ class MemoryManager:
             generation = self._prefetch_generation
             skipped = self._PREFETCH_GATE.enter(key, thread, timeout)
         if skipped:
-            logger.debug("Memory provider '%s' prefetch skipped (%d stuck, %d in flight)",
-                         provider.name, *skipped[:2])
+            stuck, in_flight, skips = skipped
+            if skips == 1 or skips % 10 == 0:
+                logger.warning(
+                    "Memory provider '%s' prefetch skipped by stuck-call gate (%d stuck, %d in flight, %d skipped)",
+                    provider.name, stuck, in_flight, skips,
+                )
+            else:
+                logger.debug(
+                    "Memory provider '%s' prefetch skipped (%d stuck, %d in flight)",
+                    provider.name, stuck, in_flight,
+                )
             return ""
         try:
             thread.start()
@@ -572,10 +581,16 @@ class MemoryManager:
         if result and result.strip():
             # Opt-in spill limits recall replayed with the user turn's api_content;
             # the registration snapshot leaves provider-ranked results intact by default.
+            raw_chars = len(result)
             result = spill_if_oversized(
                 result, session_id=session_id, source=f"{provider.name} memory prefetch",
                 config=self._external_prefetch_spill_config,
             )
+            if len(result) != raw_chars:
+                logger.info(
+                    "Memory provider '%s' prefetch spilled: raw_chars=%d post_chars=%d session=%s",
+                    provider.name, raw_chars, len(result), session_id,
+                )
         return result
 
     def describe_recall(self) -> str:
