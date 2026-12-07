@@ -265,6 +265,41 @@ def test_prefetch_runs_for_substantive_user_message():
     assert ctx.ext_prefetch_cache == "REMEMBERED CONTEXT"
 
 
+def test_auto_prefetch_logs_trivial_skip_without_leaking_user_text(caplog):
+    import logging
+
+    agent, mm = _agent_with_memory_manager()
+    mm._has_external = True
+    with caplog.at_level(logging.INFO, logger="agent.turn_context"):
+        _build(agent, user_message="thanks!")
+    records = [r.getMessage() for r in caplog.records if "Auto memory prefetch:" in r.getMessage()]
+    assert len(records) == 1
+    assert "outcome=skipped_trivial" in records[0]
+    assert "chars=0" in records[0]
+    assert "session=sess-1" in records[0]
+    assert "thanks!" not in records[0]
+
+
+def test_auto_prefetch_logs_injection_metadata_without_leaking_query_or_memory(caplog):
+    import logging
+
+    agent, mm = _agent_with_memory_manager()
+    mm._has_external = True
+    secret_query = "what is our secret-alpha-project rollout schedule?"
+    secret_memory = "PRIVATE-MEM-BODY-XYZ-991"
+    mm.prefetch_all.return_value = secret_memory
+    with caplog.at_level(logging.INFO, logger="agent.turn_context"):
+        ctx = _build(agent, user_message=secret_query)
+    assert ctx.ext_prefetch_cache == secret_memory
+    records = [r.getMessage() for r in caplog.records if "Auto memory prefetch:" in r.getMessage()]
+    assert len(records) == 1
+    assert "outcome=injected" in records[0]
+    assert f"chars={len(secret_memory)}" in records[0]
+    assert f"est_tokens={len(secret_memory) // 4}" in records[0]
+    assert "secret-alpha-project" not in records[0]
+    assert secret_memory not in records[0]
+
+
 # ── Per-turn author ──────────────────────────────────────────────────────────
 
 
